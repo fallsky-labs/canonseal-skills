@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.fallsky-labs/canonseal",
+  "title": "CanonSeal",
+  "description": "Air-gapped local forensic archive & 26-tool MCP server for PDF, email, docs, and AI chats.",
+  "version": "1.0.0",
+  "repository": {
+    "url": "https://github.com/fallsky-labs/canonseal-skills",
+    "source": "github"
+  },
+  "websiteUrl": "https://canonseal.com/local-mcp-document-search",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://canonseal.com/local-mcp-document-search",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeHint": "canon",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "isRequired": true,
+          "description": "Start the CanonSeal JSON-RPC 2.0 MCP server over stdio."
+        },
+        {
+          "type": "named",
+          "name": "--db",
+          "isRequired": false,
+          "description": "Path to a specific CanonSeal SQLite vault (overrides CANON_DB)."
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "CANON_DB",
+          "description": "Optional path to the CanonSeal SQLite vault (defaults to ~/.local/share/canon/canon.db).",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CANON_VAULT_PASSPHRASE",
+          "description": "Optional passphrase for unlocking an Argon2id + XChaCha20-Poly1305 encrypted vault.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

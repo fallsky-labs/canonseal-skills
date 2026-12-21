@@ -1,0 +1,29 @@
+# Smithery configuration file: https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      canonDb:
+        type: string
+        description: Optional path to a CanonSeal SQLite vault (defaults to ~/.local/share/canon/canon.db).
+      vaultPassphrase:
+        type: string
+        description: Optional passphrase for an Argon2id + XChaCha20-Poly1305 encrypted vault.
+    additionalProperties: false
+  commandFunction: |-
+    (config) => {
+      const args = ['mcp'];
+      const env = {};
+      if (config.canonDb) {
+        env.CANON_DB = config.canonDb;
+      }
+      if (config.vaultPassphrase) {
+        env.CANON_VAULT_PASSPHRASE = config.vaultPassphrase;
+      }
+      return {
+        command: 'canon',
+        args,
+        ...(Object.keys(env).length > 0 ? { env } : {}),
+      };
+    }
