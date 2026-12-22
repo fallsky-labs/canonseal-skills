@@ -1,24 +1,33 @@
 ---
 name: canonseal
-description: Search, dig, cite, annotate, redact, and cryptographically preserve PDFs, emails (.eml/.mbox), Word/Excel/CSV files, transcripts (.srt/.vtt), and AI chat exports inside a local encrypted CanonSeal archive using the 26-tool `canon mcp` server or `canon` CLI.
+description: Search, dig, cite, annotate, redact, produce Relativity .dat/.opt bundles, and cryptographically preserve PDFs (with uncapped hybrid OCR), emails (.eml/.mbox/.msg/.pst), Office files (.docx/.xlsx/.pptx/.doc/.xls/.rtf/.odt/.ods/.odp/.csv), images (EXIF+OCR), recursive archives (.zip/.tar/.tar.gz), transcripts (.srt/.vtt), and AI chat exports inside a local encrypted CanonSeal archive using the 29-tool `canon mcp` server or `canon` CLI.
 ---
 
 # CanonSeal Agent Guide (`SKILL.md`)
 
 **No API keys. No Ollama setup. Zero cloud uploads.**
 
-Get the `canon` binary and desktop app at **https://canonseal.com** (macOS, Windows, Linux).
-
-Point Claude Code, Cursor, Codex, Antigravity, or any MCP/CLI-capable agent at this skill (`https://canonseal.com/SKILL.md` or the bundled `SKILL.md`) and connect `canon mcp`. CanonSeal runs strictly locally over stdio against your encrypted SQLite + FTS5 archive, returning narrow context-safe excerpts with deterministic word-level citations and SHA-256 + BLAKE3 provenance.
+Point Claude Code, Cursor, Codex, Antigravity, or any MCP/CLI-capable agent at this file (`https://canonseal.com/SKILL.md` or your local bundled `SKILL.md`) and connect `canon mcp`. CanonSeal runs strictly locally over stdio against your encrypted SQLite + FTS5 archive, returning narrow context-safe excerpts with deterministic word-level citations and SHA-256 + BLAKE3 provenance.
 
 - **Default vault:** `$CANON_DB` (or `~/.local/share/canon/canon.db`)
 - **Explicit vault:** pass `--db /path/to/case.db`
 - **Encrypted vaults:** set `CANON_VAULT_PASSPHRASE` in the process environment before launching `canon mcp` or CLI commands
 - **MCP protocol:** JSON-RPC 2.0 over stdio (`stdout` is strictly reserved for protocol frames)
+- **Inline response cap:** set `CANON_MCP_MAX_BYTES` (`2048..=65536`, default `16384`) to keep tool replies valid JSON and safely inside host truncation limits (automatically preserves `canon_read` pagination and `canon_preserve` `ocr_needed_exceptions`)
 
 ---
 
 ## 1. One-Line Setup
+
+### Auto-Configure Any Supported Harness (`canon install-mcp`)
+```bash
+# Preview configs (and recommended CANON_MCP_MAX_BYTES inline budgets) for all 7 harnesses
+canon install-mcp
+
+# Merge cleanly into a host config (creates a .bak backup first)
+canon install-mcp --harness claude-code --apply
+# Supported: claude-code, antigravity, cursor, codex, opencode, hermes, claude-desktop
+```
 
 ### Claude Code
 ```bash
@@ -53,7 +62,7 @@ canon ingest ./case-files --tag matter-04
 # Optional hooks for scanned PDFs or audio/video:
 canon ingest ./case-files --ocr-cmd "pdftotext {file} -" --transcribe-cmd "bark-transcribe {file}"
 
-# Activate an offline perpetual license (no phone-home, Ed25519 + ML-DSA-65 verified locally)
+# Activate an offline perpetual license key (no phone-home, Ed25519 + ML-DSA-65 verified locally)
 canon license activate "CANONSEAL2..."
 canon license status --json
 
@@ -61,11 +70,26 @@ canon license status --json
 CANON_VAULT_PASSPHRASE="your-strong-passphrase" canon lock
 CANON_VAULT_PASSPHRASE="your-strong-passphrase" canon unlock
 
+# Import AI chat exports directly (auto-detected: Claude, ChatGPT, Hermes, Claude Code, Codex, OpenCode, Cursor, Pi/omp, T3 Code)
+canon import ./opencode.db
+canon import ./state.vscdb
+canon import ./pi-session.jsonl
+canon import ./statev2.sqlite
+
+# Compute chunked full-document embeddings for hybrid BM25 + vector search
+canon embed --provider ollama --model nomic-embed-text
+
+# Verified online backups, tamper-refusing restore, and external rollback anchor
+canon backup --dest ./backups --dest /Volumes/Offsite --keep 7
+canon restore ./backups/<snapshot-dir>
+canon anchor --update
+canon anchor   # fails loudly on rollback; set CANON_ANCHOR_KEY_FILE for HMAC-SHA256 mode
+
 # Verify tracked source files on disk or a signed preservation bundle
 canon verify
 canon verify --bundle ./hold-04
 
-# Optional air-gapped local LLM investigator (Ollama / llama-server on loopback)
+# Optional air-gapped local LLM investigator (Ollama / llama-server on loopback; evidence wrapped in per-render boundary tags)
 canon ask "offshore wire transfers" --preserve-out ./hold-04 --redact pii
 ```
 
@@ -82,7 +106,7 @@ Never dump entire PDFs, mailbox exports, or long chat transcripts into model con
    - Use `canon_dig` with 2–10 related probes (exact quoted phrases, codewords, entity names, invoice IDs) to rank records by `convergence_count` in one call.
    - Use `canon_search` for targeted single-query BM25 lookups, direct `#id` fetches, or strict `source` / `tag` / `role` / `after` / `before` filters.
 3. **Windowed Reads & Exact Citations**
-   - Call `canon_read` with `match_query` and `context_blocks: 1` (CLI: `canon show #id --match "term" --context 1`), or paginate with `block_start` / `block_end` and stay inside `max_chars` (default `16000`).
+   - Call `canon_read` with `match_query` and `context_blocks: 1` (CLI: `canon show #id --match "term" --context 1`) — or paginate with `block_start` / `block_end` and stay inside `max_chars` (default `16000`).
    - Call `canon_coords` when you need deterministic 4-tier word coordinates (`F0042.P003.S011.W007`) and 8-char `word_id` tags (`#3hauie38`).
    - **Always cite** records using `[#id @ locator]` (for example `[#w6f2xf @ p.3]` or `[#w6f2xf @ 00:14:22]`) and 4-tier coordinates (`F0042.P003.S011.W007`) where precision matters.
 4. **2nd-Hop Convergence**
@@ -95,25 +119,26 @@ Never dump entire PDFs, mailbox exports, or long chat transcripts into model con
 
 ---
 
-## 4. Complete MCP Tool Reference (26 Tools)
+## 4. Complete MCP Tool Reference (29 Tools)
 
-Exact tool names exposed by `canon mcp` (`tools/list`), grouped by workflow. Requires an activated CanonSeal license (`canonseal.com`).
+Exact tool names exposed by `canon mcp` (`tools/list`), grouped by workflow. Tools marked `(Pro)` require an activated license key.
 
-### Orient, Ingest & Search (4)
+### Orient, Ingest & Search (5)
 | Tool | Purpose |
 | :--- | :--- |
 | `canon_stats` | Inspect coverage: indexed records by source, taxonomy tags, date span, tracked source files, OCR-needed PDFs, and recent preservation runs. |
-| `canon_ingest` | Recursively ingest a local file or folder (PDF, `.eml`/`.mbox`, `.docx`/`.xlsx`/`.csv`, `.srt`/`.vtt`, text/Markdown, AI chats) with SHA-256 + BLAKE3 provenance, optional `tags`, `ocr_cmd`, and `transcribe_cmd`. |
-| `canon_search` | Offline SQLite FTS5 BM25 search supporting natural language, `"exact phrases"`, or `#id` lookup with `source`, `tag`, `role`, `after`, `before`, and `limit` filters. |
+| `canon_ocr_status` | Inspect local OCR toolchain availability (`tesseract`, `pdftoppm`, `pdftotext`, `pdfinfo`, `gs`, installed languages, and setup hints). |
+| `canon_ingest` | Recursively ingest a local file or folder (PDF with uncapped hybrid OCR, `.eml`/`.mbox`/`.msg`/`.pst`, `.docx`/`.xlsx`/`.pptx`/`.doc`/`.xls`/`.rtf`/`.odt`/`.ods`/`.odp`/`.csv`, images with EXIF+OCR, recursive `.zip`/`.tar`/`.tar.gz`, `.srt`/`.vtt`, text/Markdown, or AI chat/harness exports) with SHA-256 + BLAKE3 provenance and optional `tags`, `ocr_cmd`, `ocr_max_pages`, `ocr_lang`, `ocr_dpi`, and `transcribe_cmd`. |
+| `canon_search` | Offline SQLite FTS5 BM25 + litigation search supporting natural language, `"exact phrases"`, `#id` lookup, proximity (`w/N`, ordered `pre/N`, `not w/N`, `NEAR/N`), wildcards (`*`, `?`), OCR-resilient fuzzy (`term~1`, `term~2`), Porter stemming (`stem:word`, `mode:stem`), nested Boolean (`AND`/`OR`/`NOT`/`()`), and inline filters (`from:`, `to:`, `subject:`, `ext:`, `has:attachment`, `date:`, `tag:`, `source:`). |
 | `canon_dig` | Multi-query convergence search (2–10 probes in one call); ranks records by `convergence_count` and returns best page/timestamp locators, centered excerpts, and SHA-256 prefixes. |
 
 ### Read & Cite (4)
 | Tool | Purpose |
 | :--- | :--- |
-| `canon_read` | Context-safe windowed reader for `#id` using `match_query` (± `context_blocks`), 1-based `block_start`/`block_end`, `user_only`, `max_chars`, `redact`, and `include_attachments`. |
+| `canon_read` | Context-safe windowed reader for `#id` using `match_query` (± `context_blocks`), 1-based `block_start`/`block_end`, `user_only`, `max_chars` (auto-capped under `CANON_MCP_MAX_BYTES` to keep valid JSON and pagination), `redact`, and `include_attachments`. |
 | `canon_coords` | Return deterministic `tok_v1` 4-tier `File.Page.Sentence.Word` coordinates (`F0001.P001.S001.W001`) and unique 8-char `word_id` tags for a record. |
 | `canon_resolve_word` | Resolve a globally unique 8-char base36 `word_id` (e.g. `3hauie38` or `#3hauie38`) to its exact record, 4-tier coordinate, forensic citation, and word text. |
-| `canon_export_markdown` | Render a record as clean Markdown (verbatim or regex-masked via `none`/`secrets`/`pii`/`all`). Ignores coordinate `#redact` pins; use `canon_bates_export` to burn out pinned spans. |
+| `canon_export_markdown` | Render a record as clean Markdown (verbatim or regex-masked via `none`/`secrets`/`pii`/`all`). Ignores coordinate `#redact` pins — use `canon_bates_export` to burn out pinned spans. |
 
 ### Tag, Annotate & Link (5)
 | Tool | Purpose |
@@ -124,25 +149,27 @@ Exact tool names exposed by `canon mcp` (`tools/list`), grouped by workflow. Req
 | `canon_highlights` | `list`, `upsert`, or `delete` lexical word color highlight rules across the vault or a file scope. |
 | `canon_links` | `list`, `create`, or `delete` typed pinpoint links (`contradicts`, `corroborates`, `cites`) between two 4-tier coordinates. |
 
-### Forensics & Production (8)
+### Forensics & Production (10)
 | Tool | Purpose |
 | :--- | :--- |
-| `canon_duplicates` | Cluster exact and near-duplicate records using 64-bit SimHash (`max_hamming`, default `8`). |
-| `canon_diff` | Compute a word-level diff between `left_id` and `right_id`. |
-| `canon_regex_sweep` | Vault-wide regex sweep using presets (`ssn`, `iban`, `phone`, `ipv4`, `email`, `case_number`, `all`) or a custom regex. |
-| `canon_email_threads` | Reconstruct RFC 5322 email threads and bound attachments, or tag an entire thread family via `tag_family_id` + `tag`. |
+| `canon_duplicates` | Cluster exact and near-duplicate records using 64-bit SimHash (`max_hamming`, default `8`) (Pro). |
+| `canon_diff` | Compute a word-level diff between `left_id` and `right_id` (Pro). |
+| `canon_regex_sweep` | Vault-wide regex sweep using presets (`ssn`, `iban`, `phone`, `ipv4`, `email`, `case_number`, `all`) or a custom regex (Pro). |
+| `canon_email_threads` | Reconstruct RFC 5322 email threads and bound attachments, or tag an entire thread family via `tag_family_id` + `tag` (tagging requires Pro). |
 | `canon_timeline` | Build the sorted Auto-Chronology timeline of dated records and pinned standoff annotations. |
-| `canon_metadata_xray` | Inspect forensic PDF metadata (Creator/Producer, ModDate gaps, `%%EOF` revisions) or email SMTP `Received` hops. |
-| `canon_privilege_log` | Generate a Bates-numbered Privilege Log CSV (`kind: "privilege_log"`) or Citation Dossier Markdown (`kind: "citation_dossier"`). |
-| `canon_bates_export` | Export a Bates-stamped copy of a record with pinned `#redact` coordinates destructively burned out. |
+| `canon_metadata_xray` | Inspect forensic PDF metadata (Creator/Producer, ModDate gaps, `%%EOF` revisions) or email SMTP `Received` hops (Pro). |
+| `canon_privilege_log` | Generate a Bates-numbered Privilege Log CSV (`kind: "privilege_log"`) or Citation Dossier Markdown (`kind: "citation_dossier"`) (Pro). |
+| `canon_bates_export` | Export a Bates-stamped copy of a record with pinned `#redact` coordinates destructively burned out, as `format: "text"` (default) or `format: "pdf"` (court-ready rendered PDF with black redaction boxes, optional `visual_redactions`, `flatten_raster`, `confidentiality_label`, and recommended `out_path` to avoid inline byte-budget truncation) (Pro). |
+| `canon_produce_loadfile` | Export a court-ready Relativity `.dat` + Opticon `.opt` eDiscovery production bundle (`IMAGES/` Bates PDFs, `TEXT/`, `NATIVES/` for unredacted records only, and SHA-256/BLAKE3 `PRODUCTION_MANIFEST.json`) (Pro). |
+| `canon_import_loadfile` | Import an opposing-counsel Relativity `.dat` / Opticon `.opt` (or CSV/TSV) production into the vault, preserving `BEGDOC`/`ENDDOC`/`BEGATTACH`/`ENDATTACH` metadata and SHA-256/BLAKE3 hashes. |
 
 ### Preservation, Audit & Lock (5)
 | Tool | Purpose |
 | :--- | :--- |
 | `canon_preserve` | Run a watchlist preservation scan, log it in SQLite, and optionally write a bundle (`preservation-manifest.json`, `REPORT.md`, redacted `records/`, hash-verified `originals/`) plus `ocr_needed_exceptions`. |
 | `canon_verify` | Verify SHA-256 / BLAKE3 chain-of-custody integrity of all tracked source files on disk (`verified`, `modified`, `missing`, `uploaded_only`, `ocr_needed`). |
-| `canon_patch` | `export` or `import` an offline `.canon-notes.json` annotation patch bound to file SHA-256 hashes. |
-| `canon_vault_lock` | Check encryption status (`status`), configure passphrase (`set_passphrase`), verify immutable SHA-256 audit chain (`audit_verify`), or create/verify hybrid-signed Merkle commitments (`audit_commit` / `audit_verify_commit`). |
+| `canon_patch` | `export` or `import` an offline `.canon-notes.json` annotation patch bound to file SHA-256 hashes (Pro). |
+| `canon_vault_lock` | Check encryption status (`status`), configure passphrase (`set_passphrase`), verify immutable SHA-256 audit chain (`audit_verify`), create/verify hybrid-signed Merkle commitments (`audit_commit` / `audit_verify_commit`), or update/verify the external rollback-detection anchor (`anchor_update` / `anchor_verify`). |
 | `canon_audit_log` | Inspect recent immutable hash-chained custody audit log entries alongside chain verification status. |
 
 ---

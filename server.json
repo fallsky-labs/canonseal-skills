@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.fallsky-labs/canonseal",
   "title": "CanonSeal",
-  "description": "Air-gapped local forensic archive & 26-tool MCP server for PDF, email, docs, and AI chats.",
+  "description": "Air-gapped local forensic archive & 29-tool MCP server for PDF, email, docs, and AI chats.",
   "version": "1.0.0",
   "repository": {
     "url": "https://github.com/fallsky-labs/canonseal-skills",

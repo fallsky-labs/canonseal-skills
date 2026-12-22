@@ -1,6 +1,6 @@
 # CanonSeal MCP Server & Agent Skills
 
-**100% air-gapped local forensic archive + 26-tool MCP server** for PDFs, emails (`.eml` / `.mbox`), Word/Excel/CSV files, transcripts (`.srt` / `.vtt`), and AI chat exports.
+**100% air-gapped local forensic archive + 29-tool MCP server** for PDFs, emails (`.eml` / `.mbox`), Word/Excel/CSV files, transcripts (`.srt` / `.vtt`), and AI chat exports.
 
 Zero cloud uploads. No API keys. Runs locally over stdio (`canon mcp`) against an encrypted SQLite + FTS5 archive with deterministic 4-tier word citations (`F0001.P001.S001.W001`), SHA-256 + BLAKE3 provenance, and hybrid Ed25519 + ML-DSA-65 signed preservation bundles.
 
@@ -53,12 +53,12 @@ npx skills add fallsky-labs/canonseal-skills
 ```
 
 Included skills:
-- **`canonseal`** (`skills/canonseal/SKILL.md`): Full 26-tool `canon mcp` and CLI reference for search, word-level citations (`F.P.S.W`), annotations, redaction, and signed preservation bundles.
+- **`canonseal`** (`skills/canonseal/SKILL.md`): Full 29-tool `canon mcp` and CLI reference for search, word-level citations (`F.P.S.W`), annotations, redaction, and signed preservation bundles.
 - **`canonseal-vault`** (`skills/canonseal-vault/SKILL.md`): Lean lookup and multi-hop digging workflow for fast windowed reads across local `.txt`, `.md`, PDF, email, and chat archives without blowing up model context.
 
 ---
 
-## Complete MCP Tool Reference (26 Tools)
+## Complete MCP Tool Reference (29 Tools)
 
 Exact tool names exposed by `canon mcp` (`tools/list`), grouped by workflow.
 
